@@ -230,8 +230,217 @@
   },
   {
    "cell_type": "code",
-   "execution_count": null,
+   "execution_count": 9,
    "id": "84e14a42-f8f6-4b8a-830a-9d5677d34468",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "✓ Database created with 2 tables: stocks, news\n"
+     ]
+    }
+   ],
+   "source": [
+    "# Create the database and set up our 3 tables\n",
+    "conn = sqlite3.connect('../data/fintech.db')\n",
+    "cursor = conn.cursor()\n",
+    "\n",
+    "# Table 1: stocks\n",
+    "cursor.execute('''\n",
+    "    CREATE TABLE IF NOT EXISTS stocks (\n",
+    "        id INTEGER PRIMARY KEY AUTOINCREMENT,\n",
+    "        date TEXT NOT NULL,\n",
+    "        ticker TEXT NOT NULL,\n",
+    "        open_price REAL,\n",
+    "        close_price REAL,\n",
+    "        volume INTEGER\n",
+    "    )\n",
+    "''')\n",
+    "# Table 2: news\n",
+    "cursor.execute('''\n",
+    "    CREATE TABLE IF NOT EXISTS news (\n",
+    "        id INTEGER PRIMARY KEY AUTOINCREMENT,\n",
+    "        date TEXT NOT NULL,\n",
+    "        headline TEXT NOT NULL,\n",
+    "        source TEXT,\n",
+    "        url TEXT,\n",
+    "        keywords TEXT\n",
+    "    )\n",
+    "''')\n",
+    "\n",
+    "conn.commit()\n",
+    "print(\"✓ Database created with 2 tables: stocks, news\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 13,
+   "id": "69ee8263-0d9f-499b-baef-47e273fecb45",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "        Date       Close        High         Low        Open    Volume\n",
+      "0 2026-06-11  131.080002  131.520004  127.169998  128.779999  27554500\n",
+      "1 2026-06-12  127.989998  131.089996  126.650002  130.914993  35378000\n",
+      "2 2026-06-15  134.710007  134.979996  129.699997  130.020004  41748200\n",
+      "3 2026-06-16  133.250000  134.589996  129.619995  134.589996  30409900\n",
+      "4 2026-06-17  130.630005  136.100006  129.919998  131.759995  32290800\n"
+     ]
+    }
+   ],
+   "source": [
+    "# Flatten the column structure so each column has a simple name\n",
+    "pltr_clean = pltr.reset_index()\n",
+    "pltr_clean.columns = ['Date', 'Close', 'High', 'Low', 'Open', 'Volume']\n",
+    "\n",
+    "nvda_clean = nvda.reset_index()\n",
+    "nvda_clean.columns = ['Date', 'Close', 'High', 'Low', 'Open', 'Volume']\n",
+    "\n",
+    "print(pltr_clean.head())"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 15,
+   "id": "fc77f3ad-5e4b-440f-9c73-b8ffc37f637b",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "✓ Inserted PLTR and NVDA data into the database!\n"
+     ]
+    }
+   ],
+   "source": [
+    "# Flatten columns properly this time\n",
+    "pltr_clean = pltr.reset_index()\n",
+    "pltr_clean.columns = ['Date', 'Close', 'High', 'Low', 'Open', 'Volume']\n",
+    "\n",
+    "nvda_clean = nvda.reset_index()\n",
+    "nvda_clean.columns = ['Date', 'Close', 'High', 'Low', 'Open', 'Volume']\n",
+    "\n",
+    "# Insert PLTR rows into the stocks table\n",
+    "for index, row in pltr_clean.iterrows():\n",
+    "    cursor.execute('''\n",
+    "        INSERT INTO stocks (date, ticker, open_price, close_price, volume)\n",
+    "        VALUES (?, ?, ?, ?, ?)\n",
+    "    ''', (str(row['Date'].date()), 'PLTR', float(row['Open']), float(row['Close']), int(row['Volume'])))\n",
+    "\n",
+    "# Insert NVDA rows into the stocks table\n",
+    "for index, row in nvda_clean.iterrows():\n",
+    "    cursor.execute('''\n",
+    "        INSERT INTO stocks (date, ticker, open_price, close_price, volume)\n",
+    "        VALUES (?, ?, ?, ?, ?)\n",
+    "    ''', (str(row['Date'].date()), 'NVDA', float(row['Open']), float(row['Close']), int(row['Volume'])))\n",
+    "\n",
+    "conn.commit()\n",
+    "print(\"✓ Inserted PLTR and NVDA data into the database!\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 16,
+   "id": "f656e21f-21ec-4d0f-b8ba-11cfcbb924b4",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "   id        date ticker  open_price  close_price     volume\n",
+      "0  20  2026-07-10   PLTR  132.139999   126.790001   31097600\n",
+      "1  40  2026-07-10   NVDA  202.000000   210.960007  148124000\n",
+      "2  19  2026-07-09   PLTR  127.720001   129.039993   35286100\n",
+      "3  39  2026-07-09   NVDA  204.460007   202.779999  132037400\n",
+      "4  18  2026-07-08   PLTR  129.490005   132.220001   40587800\n",
+      "5  38  2026-07-08   NVDA  195.179993   204.119995  147419100\n",
+      "6  17  2026-07-07   PLTR  133.729996   134.369995   52570400\n",
+      "7  37  2026-07-07   NVDA  192.369995   196.929993  124154600\n",
+      "8  16  2026-07-06   PLTR  127.239998   132.539993   37360100\n",
+      "9  36  2026-07-06   NVDA  194.419998   195.550003  108999000\n"
+     ]
+    }
+   ],
+   "source": [
+    "# Query the database to check our data is there\n",
+    "check = pd.read_sql_query(\"SELECT * FROM stocks ORDER BY date DESC LIMIT 10\", conn)\n",
+    "print(check)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 17,
+   "id": "1047ebdb-db94-4e1d-a1aa-4ff8facc804a",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "✓ Added your first news headline!\n"
+     ]
+    }
+   ],
+   "source": [
+    "# Add a test Japanese fintech news headline\n",
+    "cursor.execute('''\n",
+    "    INSERT INTO news (date, headline, source, url, keywords)\n",
+    "    VALUES (?, ?, ?, ?, ?)\n",
+    "''', (\n",
+    "    '2026-07-10',\n",
+    "    'MUFG、デジタル円の実証実験を9月開始へ',\n",
+    "    'MUFG Investor Relations',\n",
+    "    'https://www.mufg.jp/investor/',\n",
+    "    'MUFG, digital yen, stablecoin'\n",
+    "))\n",
+    "\n",
+    "conn.commit()\n",
+    "print(\"✓ Added your first news headline!\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 18,
+   "id": "ba202568-0320-4467-a5ed-e279a3474b65",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "         date ticker  close_price               headline\n",
+      "0  2026-07-10   PLTR   126.790001  MUFG、デジタル円の実証実験を9月開始へ\n",
+      "1  2026-07-10   NVDA   210.960007  MUFG、デジタル円の実証実験を9月開始へ\n"
+     ]
+    }
+   ],
+   "source": [
+    "# See PLTR/NVDA prices on the same date as our news headline\n",
+    "query = '''\n",
+    "    SELECT \n",
+    "        stocks.date,\n",
+    "        stocks.ticker,\n",
+    "        stocks.close_price,\n",
+    "        news.headline\n",
+    "    FROM stocks\n",
+    "    LEFT JOIN news ON stocks.date = news.date\n",
+    "    WHERE stocks.date = '2026-07-10'\n",
+    "'''\n",
+    "result = pd.read_sql_query(query, conn)\n",
+    "print(result)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "c70283dd-4467-46ea-9613-2b21042a4fe1",
    "metadata": {},
    "outputs": [],
    "source": []
