@@ -439,8 +439,182 @@
   },
   {
    "cell_type": "code",
-   "execution_count": null,
+   "execution_count": 19,
    "id": "c70283dd-4467-46ea-9613-2b21042a4fe1",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Found 37 headlines\n",
+      "{'headline': '日本ではホルムズ海峡を通らない代替ルートでの原油調達が進む', 'date_raw': '7月12日16:21', 'url': 'https://news.web.nhk/newsweb/na/na-k10015175001000'}\n",
+      "{'headline': '韓国半導体 SKハイニックス ナスダック上場 約4兆3000億円調達', 'date_raw': '7月11日8:48', 'url': 'https://news.web.nhk/newsweb/na/na-k10015174281000'}\n",
+      "{'headline': 'ソフトバンクやPayPayなど セブン＆アイHDに出資を検討', 'date_raw': '7月11日0:14', 'url': 'https://news.web.nhk/newsweb/na/na-k10015174161000'}\n",
+      "{'headline': 'スーパーのコメ平均価格 約1年半ぶりに3500円を下回る', 'date_raw': '7月10日19:49', 'url': 'https://news.web.nhk/newsweb/na/na-k10015173611000'}\n",
+      "{'headline': '赤潮被害受け 熊本と鹿児島の知事ら 養殖業者支援など国に要望', 'date_raw': '7月10日19:37', 'url': 'https://news.web.nhk/newsweb/na/na-k10015173871000'}\n",
+      "{'headline': '円相場 一時1円以上円高 年金資金めぐる片山財務相の発言受け', 'date_raw': '7月10日19:27', 'url': 'https://news.web.nhk/newsweb/na/na-k10015173891000'}\n",
+      "{'headline': '「全東信」破産 赤澤経産相 全国378か所に相談窓口を設置', 'date_raw': '7月10日19:01', 'url': 'https://news.web.nhk/newsweb/na/na-k10015173531000'}\n",
+      "{'headline': '歴史的円安のワケは FRB議長“タカ”の本性？【経済コラム】', 'date_raw': '7月10日17:49', 'url': 'https://news.web.nhk/newsweb/na/na-k10015171861000'}\n",
+      "{'headline': '株価 一時1600円超値上がり AI・半導体中心に買い注文広がる', 'date_raw': '7月10日16:54', 'url': 'https://news.web.nhk/newsweb/na/na-k10015173461000'}\n",
+      "{'headline': '【きょうのおはBiz 7月10日(金)】全東信 破産 支援策は', 'date_raw': '7月10日12:46', 'url': 'https://news.web.nhk/newsweb/na/na-k10015173441000'}\n"
+     ]
+    }
+   ],
+   "source": [
+    "import requests\n",
+    "from bs4 import BeautifulSoup\n",
+    "import re\n",
+    "\n",
+    "url = \"https://news.web.nhk/newsweb/genre/business\"\n",
+    "headers = {\"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\"}\n",
+    "\n",
+    "response = requests.get(url, headers=headers)\n",
+    "response.encoding = response.apparent_encoding  # fixes Japanese character garbling\n",
+    "\n",
+    "soup = BeautifulSoup(response.text, \"html.parser\")\n",
+    "\n",
+    "articles = []\n",
+    "seen_links = set()\n",
+    "\n",
+    "for a in soup.find_all(\"a\", href=True):\n",
+    "    href = a[\"href\"]\n",
+    "    if \"/na/na-k\" in href:          # this is the pattern NHK uses for article links\n",
+    "        text = a.get_text(strip=True)\n",
+    "        if href in seen_links or not text:\n",
+    "            continue\n",
+    "        seen_links.add(href)\n",
+    "\n",
+    "        # headlines come glued to a trailing date like \"6月30日20:46\" — split it off\n",
+    "        match = re.search(r'(\\d{1,2}月\\d{1,2}日\\s?\\d{1,2}:\\d{2})$', text)\n",
+    "        if match:\n",
+    "            date_raw = match.group(1)\n",
+    "            headline = text[:match.start()].strip()\n",
+    "        else:\n",
+    "            date_raw = None\n",
+    "            headline = text\n",
+    "\n",
+    "        articles.append({\"headline\": headline, \"date_raw\": date_raw, \"url\": href})\n",
+    "\n",
+    "print(f\"Found {len(articles)} headlines\")\n",
+    "for art in articles[:10]:\n",
+    "    print(art)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 20,
+   "id": "27ed6480-7659-4309-9d5f-d0fc81dcb962",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(0, 'id', 'INTEGER', 0, None, 1)\n",
+      "(1, 'date', 'TEXT', 1, None, 0)\n",
+      "(2, 'headline', 'TEXT', 1, None, 0)\n",
+      "(3, 'source', 'TEXT', 0, None, 0)\n",
+      "(4, 'url', 'TEXT', 0, None, 0)\n",
+      "(5, 'keywords', 'TEXT', 0, None, 0)\n"
+     ]
+    }
+   ],
+   "source": [
+    "import sqlite3\n",
+    "\n",
+    "conn = sqlite3.connect(\"../data/fintech.db\")  # adjust filename/path if different\n",
+    "cursor = conn.cursor()\n",
+    "cursor.execute(\"PRAGMA table_info(news);\")\n",
+    "for row in cursor.fetchall():\n",
+    "    print(row)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 21,
+   "id": "85752f3f-ab2f-4e57-aaca-ddb914f16b1f",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Inserted 37 new headlines\n",
+      "Total rows in news table: 38\n"
+     ]
+    }
+   ],
+   "source": [
+    "import re\n",
+    "\n",
+    "def convert_date(date_raw, year=2026):\n",
+    "    \"\"\"Turns '7月12日16:21' into '2026-07-12'\"\"\"\n",
+    "    if not date_raw:\n",
+    "        return None\n",
+    "    match = re.match(r'(\\d{1,2})月(\\d{1,2})日\\s?(\\d{1,2}):(\\d{2})', date_raw)\n",
+    "    if not match:\n",
+    "        return None\n",
+    "    month, day, hour, minute = match.groups()\n",
+    "    return f\"{year}-{int(month):02d}-{int(day):02d}\"\n",
+    "\n",
+    "# avoid inserting the same headline twice if you rerun this cell\n",
+    "cursor.execute(\"SELECT url FROM news\")\n",
+    "existing_urls = set(row[0] for row in cursor.fetchall())\n",
+    "\n",
+    "inserted = 0\n",
+    "for art in articles:\n",
+    "    if art[\"url\"] in existing_urls:\n",
+    "        continue\n",
+    "    date_formatted = convert_date(art[\"date_raw\"])\n",
+    "    if date_formatted is None:\n",
+    "        continue\n",
+    "    cursor.execute(\n",
+    "        \"INSERT INTO news (date, headline, source, url, keywords) VALUES (?, ?, ?, ?, ?)\",\n",
+    "        (date_formatted, art[\"headline\"], \"NHK\", art[\"url\"], None)\n",
+    "    )\n",
+    "    inserted += 1\n",
+    "\n",
+    "conn.commit()\n",
+    "print(f\"Inserted {inserted} new headlines\")\n",
+    "\n",
+    "cursor.execute(\"SELECT COUNT(*) FROM news\")\n",
+    "print(f\"Total rows in news table: {cursor.fetchone()[0]}\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 22,
+   "id": "5b1206e4-8dbf-4e1d-a928-9d666cd6bd2c",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "('2026-07-12', '日本ではホルムズ海峡を通らない代替ルートでの原油調達が進む', 'NHK')\n",
+      "('2026-07-12', '小田凱人がウィンブルドン選手権で2連覇 車いすテニス', 'NHK')\n",
+      "('2026-07-12', '元特捜部検事と女性の不適切な関係 刑事手続き終わる前からか', 'NHK')\n",
+      "('2026-07-12', '大相撲名古屋場所初日 休場明け 横綱 大の里 義ノ富士に敗れる', 'NHK')\n",
+      "('2026-07-12', '四国梅雨明け 九州や中国は38度超の危険な暑さ 13日も注意を', 'NHK')\n",
+      "('2026-07-11', '韓国半導体 SKハイニックス ナスダック上場 約4兆3000億円調達', 'NHK')\n",
+      "('2026-07-11', 'ソフトバンクやPayPayなど セブン＆アイHDに出資を検討', 'NHK')\n",
+      "('2026-07-10', 'MUFG、デジタル円の実証実験を9月開始へ', 'MUFG Investor Relations')\n",
+      "('2026-07-10', 'スーパーのコメ平均価格 約1年半ぶりに3500円を下回る', 'NHK')\n",
+      "('2026-07-10', '赤潮被害受け 熊本と鹿児島の知事ら 養殖業者支援など国に要望', 'NHK')\n"
+     ]
+    }
+   ],
+   "source": [
+    "cursor.execute(\"SELECT date, headline, source FROM news ORDER BY date DESC LIMIT 10\")\n",
+    "for row in cursor.fetchall():\n",
+    "    print(row)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "ef9c079b-4ad7-4d64-8ec3-4a2ee82daf44",
    "metadata": {},
    "outputs": [],
    "source": []
